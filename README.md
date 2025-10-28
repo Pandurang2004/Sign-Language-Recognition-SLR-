@@ -1,6 +1,3 @@
-<<<<<<< HEAD
-# Sign-Language-Recognition-SLR-
-=======
 # SignLink - Parkinson's Communication System
 
 AI-powered sign language recognition specifically designed for Parkinson's patients.
