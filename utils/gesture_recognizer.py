@@ -1,17 +1,18 @@
 import numpy as np
 import tensorflow as tf
-from config import DETECTION_CONFIG, GESTURES
+from config import DETECTION_CONFIG
 
 class GestureRecognizer:
-    def __init__(self, interpreter):
+    def __init__(self, interpreter, gestures):
         self.interpreter = interpreter
         self.input_details = interpreter.get_input_details()
         self.output_details = interpreter.get_output_details()
+        self.gestures = gestures
         self.prediction_history = []
     
     def predict(self, features):
         """Predict gesture from features"""
-        if features is None:
+        if features is None or len(self.gestures) == 0:
             return None, 0.0
         
         # Prepare input
@@ -41,7 +42,10 @@ class GestureRecognizer:
         else:
             stable_prediction = predicted_class
         
-        gesture_name = GESTURES[stable_prediction]
+        if stable_prediction < len(self.gestures):
+            gesture_name = self.gestures[stable_prediction]
+        else:
+            gesture_name = "Unknown"
         
         if confidence < DETECTION_CONFIG["min_confidence"]:
             return "Unknown", confidence

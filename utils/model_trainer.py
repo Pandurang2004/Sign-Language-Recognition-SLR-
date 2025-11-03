@@ -2,14 +2,14 @@ import tensorflow as tf
 import numpy as np
 import os
 import pickle
-from config import MODEL_CONFIG, TRAINING_CONFIG, GESTURES
+from config import MODEL_CONFIG, TRAINING_CONFIG, get_patient_gestures
 
 class ModelTrainer:
     def __init__(self):
         self.model = None
     
-    def create_model(self):
-        """Create neural network model"""
+    def create_model(self, num_gestures):
+        """Create neural network model with dynamic output"""
         model = tf.keras.Sequential()
         
         # Input layer
@@ -28,9 +28,9 @@ class ModelTrainer:
             ))
             model.add(tf.keras.layers.Dropout(MODEL_CONFIG["dropout_rates"][i]))
         
-        # Output layer
+        # Output layer - dynamic based on number of gestures
         model.add(tf.keras.layers.Dense(
-            MODEL_CONFIG["output_units"],
+            num_gestures,
             activation='softmax'
         ))
         
@@ -44,7 +44,14 @@ class ModelTrainer:
     
     def train_patient_model(self, patient_id, training_data, training_labels):
         """Train model for specific patient"""
-        self.model = self.create_model()
+        gestures = get_patient_gestures(patient_id)
+        num_gestures = len(gestures)
+        
+        if num_gestures == 0:
+            print("❌ No gestures defined for this patient!")
+            return None, None, None
+        
+        self.model = self.create_model(num_gestures)
         
         # Callbacks
         early_stopping = tf.keras.callbacks.EarlyStopping(
@@ -74,6 +81,19 @@ class ModelTrainer:
         
         with open(tflite_path, 'wb') as f:
             f.write(tflite_model)
+        
+        # Save gesture mapping
+        gesture_config = {
+            "gestures": gestures,
+            "num_gestures": num_gestures,
+            "model_info": {
+                "input_shape": MODEL_CONFIG["input_shape"],
+                "accuracy": history.history['accuracy'][-1]
+            }
+        }
+        
+        with open(f"dataset/patients/{patient_id}/model_config.json", 'w') as f:
+            json.dump(gesture_config, f, indent=2)
         
         return history, model_path, tflite_path
     

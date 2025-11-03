@@ -1,20 +1,23 @@
 import numpy as np
 import os
+import json
 from utils.model_trainer import ModelTrainer
-from config import GESTURES
+from config import get_patient_gestures
 
 def load_patient_data(patient_id):
     """Load all data for a patient"""
-    patient_path = f"dataset/patients/{patient_id}"
+    gestures = get_patient_gestures(patient_id)
     
-    if not os.path.exists(patient_path):
-        print(f"Patient {patient_id} not found!")
+    if not gestures:
+        print("❌ No gestures defined for this patient!")
         return None, None
+    
+    patient_path = f"dataset/patients/{patient_id}"
     
     training_data = []
     training_labels = []
     
-    for gesture_index, gesture in enumerate(GESTURES):
+    for gesture_index, gesture in enumerate(gestures):
         gesture_path = f"{patient_path}/gestures/{gesture}"
         if os.path.exists(gesture_path):
             sample_files = [f for f in os.listdir(gesture_path) if f.endswith('.npy')]
@@ -23,20 +26,23 @@ def load_patient_data(patient_id):
                 training_data.append(features)
                 training_labels.append(gesture_index)
     
-    return np.array(training_data), np.array(training_labels)
+    return np.array(training_data), np.array(training_labels), gestures
 
 def train_patient_model(patient_id):
     """Train model for specific patient"""
     print(f"Training model for patient: {patient_id}")
     
     # Load data
-    training_data, training_labels = load_patient_data(patient_id)
+    training_data, training_labels, gestures = load_patient_data(patient_id)
     
     if training_data is None or len(training_data) == 0:
         print("No training data found!")
         return
     
-    print(f"Training on {len(training_data)} samples...")
+    print(f"📊 Training Statistics:")
+    print(f"   • Gestures: {len(gestures)}")
+    print(f"   • Total samples: {len(training_data)}")
+    print(f"   • Gesture list: {', '.join(gestures)}")
     
     # Train model
     trainer = ModelTrainer()
@@ -44,13 +50,14 @@ def train_patient_model(patient_id):
         patient_id, training_data, training_labels
     )
     
-    print(f"Model trained successfully!")
-    print(f"Keras model: {model_path}")
-    print(f"TFLite model: {tflite_path}")
-    print(f"Final accuracy: {history.history['accuracy'][-1]:.2%}")
+    if history:
+        print(f"\n🎉 Model trained successfully!")
+        print(f"💾 Keras model: {model_path}")
+        print(f"💾 TFLite model: {tflite_path}")
+        print(f"📈 Final accuracy: {history.history['accuracy'][-1]:.2%}")
+        print(f"🎯 Can recognize: {len(gestures)} custom gestures")
 
 if __name__ == "__main__":
-    # Train for first patient as example
     patients = [p for p in os.listdir("dataset/patients") if p.startswith('patient_')]
     if patients:
         train_patient_model(patients[0])
